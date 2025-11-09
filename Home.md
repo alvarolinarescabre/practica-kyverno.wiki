@@ -1,0 +1,817 @@
+# ¡Bienvenidos a la práctica de Kyverno!
+
+Aquí tienes 20 prácticas de Kyverno para Kubernetes, estructuradas desde un nivel básico hasta uno avanzado, en formato Markdown listo para usar en una Wiki de GitHub.
+
+-----
+
+# 20 Prácticas de Kyverno para Kubernetes (K8s)
+
+Esta guía proporciona 20 ejercicios prácticos para aprender y dominar Kyverno, un motor de políticas nativo para Kubernetes. Las prácticas están divididas en niveles básico, intermedio y avanzado.
+
+## Nivel Básico
+
+En este nivel, nos enfocaremos en reglas simples de `validate` (validación) y `mutate` (mutación).
+
+-----
+
+### Práctica 1: Requerir una Etiqueta Específica
+
+**Objetivo:** Asegurar que todos los nuevos Pods tengan la etiqueta `app`.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` que valide la creación de Pods.
+2.  La política debe verificar la existencia de `metadata.labels.app`.
+3.  Intentar crear un Pod sin la etiqueta `app`. Debería fallar.
+4.  Intentar crear un Pod con la etiqueta `app: myapp`. Debería tener éxito.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-app-label
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: check-for-app-label
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    validate:
+      message: "La etiqueta 'app' es requerida."
+      pattern:
+        metadata:
+          labels:
+            app: "?*" # '?' = debe existir, '*' = cualquier valor
+```
+
+-----
+
+### Práctica 2: Prohibir la Etiqueta `latest` en Imágenes
+
+**Objetivo:** Evitar que los contenedores usen la etiqueta `latest` en sus imágenes.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` que valide los Pods.
+2.  La política debe inspeccionar `spec.containers` y fallar si alguna imagen termina en `:latest`.
+3.  Intentar crear un Pod con `image: nginx:latest`. Debería fallar.
+4.  Intentar crear un Pod con `image: nginx:1.23`. Debería tener éxito.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-latest-tag
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: validate-image-tag
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    validate:
+      message: "Usar la etiqueta ':latest' en imágenes está prohibido."
+      pattern:
+        spec:
+          containers:
+          - image: "!*:latest" # No debe terminar en :latest
+```
+
+-----
+
+### Práctica 3: Añadir una Etiqueta por Defecto (Mutación)
+
+**Objetivo:** Añadir automáticamente la etiqueta `owner: platform-team` a todos los nuevos `Namespaces` si no está presente.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de tipo `mutate`.
+2.  La política debe aplicar un parche a los `Namespaces` en el evento `CREATE`.
+3.  Crear un nuevo `Namespace` sin la etiqueta `owner`.
+4.  Verificar el `Namespace` creado (usando `kubectl get ns <name> -o yaml`) y confirmar que la etiqueta fue añadida.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: add-default-owner-label
+spec:
+  rules:
+  - name: add-owner-label
+    match:
+      any:
+      - resources:
+          kinds:
+          - Namespace
+    mutate:
+      patchStrategicMerge:
+        metadata:
+          labels:
+            +(owner): platform-team # '+' = añadir si no existe
+```
+
+-----
+
+### Práctica 4: Requerir Límites de Recursos
+
+**Objetivo:** Forzar a que todos los contenedores en un Pod definan `resources.limits.memory` y `resources.limits.cpu`.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de validación.
+2.  La política debe verificar que `resources.limits` y sus subcampos `memory` y `cpu` existan para todos los contenedores.
+3.  Intentar crear un Pod sin límites. Debería fallar.
+4.  Intentar crear un Pod con límites definidos. Debería tener éxito.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resource-limits
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: check-resource-limits
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    validate:
+      message: "CPU y Memory limits son requeridos para todos los contenedores."
+      pattern:
+        spec:
+          containers:
+          - resources:
+              limits:
+                memory: "?*"
+                cpu: "?*"
+```
+
+-----
+
+### Práctica 5: Prohibir Creación de Recursos en `default`
+
+**Objetivo:** Evitar que se creen nuevos `Pods` directamente en el namespace `default`.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` que aplique al namespace `default`.
+2.  La política debe fallar cualquier intento de creación de `Pod`.
+3.  Intentar crear un `Pod` en el namespace `default`. Debería fallar.
+4.  Intentar crear un `Pod` en otro namespace (ej: `kube-system`). Debería tener éxito (asumiendo que no hay otras políticas).
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-pods-in-default
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: block-default-ns-pods
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+          namespaces:
+          - default
+    validate:
+      message: "No se permite crear Pods en el namespace 'default'."
+      deny: {} # Denegar cualquier recurso que coincida
+```
+
+-----
+
+### Práctica 6: Añadir `imagePullPolicy: IfNotPresent` (Mutación)
+
+**Objetivo:** Establecer `imagePullPolicy` a `IfNotPresent` por defecto para todos los contenedores si no se especifica.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de mutación.
+2.  Usar un ancla `(imagePullPolicy)` y el operador `?` para añadir el valor solo si falta.
+3.  Crear un `Pod` sin `imagePullPolicy`.
+4.  Inspeccionar el Pod (`kubectl get pod <name> -o yaml`) y verificar que `imagePullPolicy: IfNotPresent` fue añadido.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: default-imagepullpolicy
+spec:
+  rules:
+  - name: set-default-imagepullpolicy
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    mutate:
+      patchStrategicMerge:
+        spec:
+          containers:
+          - (image): "*" # Ancla: aplicar a todos los contenedores
+            imagePullPolicy: "?(IfNotPresent)" # '?' = añadir si no existe
+```
+
+-----
+
+## Nivel Intermedio
+
+Aquí introducimos reglas de `generate`, uso de `context` (ConfigMaps) y validaciones más complejas (JMESPath).
+
+-----
+
+### Práctica 7: Restringir Registros de Imágenes
+
+**Objetivo:** Permitir imágenes solo de registros corporativos (ej: `gcr.io` o `mycorp.registry.io`).
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de validación.
+2.  La política debe iterar sobre los contenedores y usar una expresión `JMESPath` para validar el inicio del nombre de la imagen.
+3.  Intentar crear un Pod con `image: nginx`. Debería fallar (es de `docker.io`).
+4.  Intentar crear un Pod con `image: gcr.io/google-containers/pause:3.2`. Debería tener éxito.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: validate-registries
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    validate:
+      message: "Imagen debe provenir de 'gcr.io' o 'mycorp.registry.io'."
+      foreach:
+      - list: "request.object.spec.containers"
+        pattern:
+          image: "gcr.io/*|mycorp.registry.io/*"
+```
+
+-----
+
+### Práctica 8: Generar una `NetworkPolicy` por Defecto
+
+**Objetivo:** Crear automáticamente una `NetworkPolicy` de "denegar todo" (`default-deny`) cada vez que se crea un nuevo `Namespace`.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de tipo `generate`.
+2.  La política debe activarse en la creación de un `Namespace`.
+3.  La política debe generar un recurso `NetworkPolicy` dentro de ese nuevo namespace.
+4.  Crear un `Namespace` llamado `test-ns`.
+5.  Verificar que la `NetworkPolicy` `default-deny` existe en `test-ns`.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: default-network-policy
+spec:
+  rules:
+  - name: generate-default-netpol
+    match:
+      any:
+      - resources:
+          kinds:
+          - Namespace
+    generate:
+      kind: NetworkPolicy
+      name: default-deny
+      namespace: "{{request.object.metadata.name}}" # Generar en el NS recién creado
+      data:
+        spec:
+          podSelector: {}
+          policyTypes:
+          - Ingress
+          - Egress
+```
+
+-----
+
+### Práctica 9: Prohibir Servicios `LoadBalancer`
+
+**Objetivo:** Evitar que los usuarios creen Servicios de tipo `LoadBalancer` para controlar costos.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de validación que aplique a `Services`.
+2.  La política debe verificar que `spec.type` no sea `LoadBalancer`.
+3.  Intentar crear un `Service` con `type: LoadBalancer`. Debería fallar.
+4.  Intentar crear un `Service` con `type: ClusterIP` o `NodePort`. Debería tener éxito.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-loadbalancer
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: block-lb-services
+    match:
+      any:
+      - resources:
+          kinds:
+          - Service
+    validate:
+      message: "Servicios de tipo LoadBalancer están prohibidos."
+      pattern:
+        spec:
+          type: "!LoadBalancer"
+```
+
+-----
+
+### Práctica 10: Validar Etiquetas contra un `ConfigMap`
+
+**Objetivo:** Asegurar que la etiqueta `env` en un Pod solo contenga valores definidos en un `ConfigMap` central (ej: `prod`, `staging`, `dev`).
+
+**Pasos a realizar:**
+
+1.  Crear un `ConfigMap` (ej: `allowed-envs`) con los valores permitidos: `data: { "envs": "prod,staging,dev" }`.
+2.  Crear una `ClusterPolicy` que use `context` para leer este `ConfigMap`.
+3.  La política debe validar `metadata.labels.env` del Pod contra los valores del `ConfigMap`.
+4.  Intentar crear un Pod con `env: staging`. Debería tener éxito.
+5.  Intentar crear un Pod con `env: test`. Debería fallar.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: validate-env-label
+spec:
+  validationFailureAction: Enforce
+  context:
+  - name: allowedenvs
+    configMap:
+      name: allowed-envs
+      namespace: default # Asumiendo que el CM está en 'default'
+  rules:
+  - name: check-env-label
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    validate:
+      message: "La etiqueta 'env' debe ser una de las permitidas en el ConfigMap 'allowed-envs'."
+      deny:
+        conditions:
+          any:
+          - key: "{{ request.object.metadata.labels.env }}"
+            operator: NotIn
+            value: "{{ allowedenvs.data.envs | split(@, ',') }}"
+```
+
+-----
+
+### Práctica 11: Añadir un Contenedor *Sidecar* (Mutación)
+
+**Objetivo:** Inyectar automáticamente un sidecar (ej: un proxy de logging) en cada Pod creado.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de mutación.
+2.  La política debe usar `patchStrategicMerge` para añadir una definición de contenedor a `spec.containers`.
+3.  Crear un Pod simple (ej: `nginx`).
+4.  Inspeccionar el Pod (`kubectl describe pod <name>`) y verificar que el contenedor sidecar está presente y corriendo.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: add-logging-sidecar
+spec:
+  rules:
+  - name: inject-sidecar
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    mutate:
+      patchStrategicMerge:
+        spec:
+          containers:
+          - name: logging-proxy
+            image: fluentd:v1.14
+            resources:
+              limits:
+                memory: "128Mi"
+                cpu: "100m"
+```
+
+-----
+
+### Práctica 12: Prohibir `hostPath`
+
+**Objetivo:** Por razones de seguridad, prohibir el uso de volúmenes `hostPath` en los Pods.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de validación.
+2.  La política debe verificar que ningún volumen en `spec.volumes` tenga el campo `hostPath` definido.
+3.  Intentar crear un Pod con un volumen `hostPath`. Debería fallar.
+4.  Intentar crear un Pod con un volumen `emptyDir`. Debería tener éxito.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-hostpath
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: check-hostpath
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    validate:
+      message: "Volúmenes 'hostPath' están prohibidos."
+      pattern:
+        spec:
+          =(volumes):
+            - (hostPath): null # Si hostPath existe (incluso vacío), falla.
+```
+
+-----
+
+### Práctica 13: Requerir Anotaciones Específicas en `Ingress`
+
+**Objetivo:** Asegurar que todos los `Ingress` tengan la anotación `kubernetes.io/ingress.class` para definir su controlador.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` de validación para `Ingress`.
+2.  Validar la existencia de `metadata.annotations."kubernetes.io/ingress.class"`.
+3.  Intentar crear un `Ingress` sin esa anotación. Debería fallar.
+4.  Intentar crear un `Ingress` con la anotación (ej: `nginx`). Debería tener éxito.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-ingress-class
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: check-ingress-class
+    match:
+      any:
+      - resources:
+          kinds:
+          - Ingress
+    validate:
+      message: "La anotación 'kubernetes.io/ingress.class' es requerida."
+      pattern:
+        metadata:
+          annotations:
+            "kubernetes.io/ingress.class": "?*"
+```
+
+-----
+
+### Práctica 14: Validar Unicidad de Host en `Ingress` (Uso de `apiCall`)
+
+**Objetivo:** Evitar que dos `Ingress` reclamen el mismo nombre de host.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` que use `context` y `apiCall` para buscar `Ingress` existentes.
+2.  La política debe comparar los hosts del nuevo `Ingress` con los hosts ya existentes en el clúster.
+3.  Crear un `Ingress` `app1.example.com`. Debería tener éxito.
+4.  Intentar crear *otro* `Ingress` (en cualquier namespace) para `app1.example.com`. Debería fallar.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: unique-ingress-host
+spec:
+  validationFailureAction: Enforce
+  context:
+  - name: allhosts
+    apiCall:
+      urlPath: "/apis/networking.k8s.io/v1/ingresses"
+      jmesPath: "items[].spec.rules[].host" # Obtiene todos los hosts de todos los ingresses
+  rules:
+  - name: check-host-uniqueness
+    match:
+      any:
+      - resources:
+          kinds:
+          - Ingress
+    validate:
+      message: "El host '{{request.object.spec.rules[0].host}}' ya está en uso."
+      foreach:
+      - list: "request.object.spec.rules"
+        deny:
+          conditions:
+            any:
+            - key: "{{ element.host }}"
+              operator: In
+              value: "{{ allhosts }}"
+```
+
+-----
+
+## Nivel Avanzado
+
+En este nivel, combinamos `apiCall`, `verifyImages` (firmas), `PolicyException` y mutaciones complejas.
+
+-----
+
+### Práctica 15: Verificar Firmas de Imágenes con Cosign
+
+**Objetivo:** Asegurar que solo se desplieguen imágenes firmadas con una clave Cosign específica.
+
+**Pasos a realizar:**
+
+1.  (Prerrequisito) Tener una clave pública de Cosign (ej: `cosign.pub`) disponible como un secreto o en un formato accesible.
+2.  Crear una `ClusterPolicy` con una regla `verifyImages`.
+3.  Configurar la política para que use la clave pública para verificar las imágenes.
+4.  Intentar desplegar una imagen no firmada. Debería fallar.
+5.  Intentar desplegar una imagen firmada con esa clave. Debería tener éxito.
+
+**Solución (Política):**
+*(Nota: Esta es una configuración simplificada usando una clave estática).*
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-image-signatures
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: check-image-signature
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    verifyImages:
+    - imageReferences:
+      - "mycorp.registry.io/app/*" # Imágenes a verificar
+      attestors:
+      - count: 1
+        entries:
+        - keys:
+            publicKeys: |
+              -----BEGIN PUBLIC KEY-----
+              MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...
+              -----END PUBLIC KEY-----
+```
+
+-----
+
+### Práctica 16: Prohibir Permisos Sensibles en `Roles`
+
+**Objetivo:** Evitar que se creen `Roles` o `ClusterRoles` que otorguen permisos sobre `secrets` o `configmaps`.
+
+**Pasos a realizar:**
+
+1.  Crear una `ClusterPolicy` que valide `Role` y `ClusterRole`.
+2.  La política debe iterar (`foreach`) sobre `rules` y verificar la lista de `resources`.
+3.  Intentar crear un `Role` que dé `get` a `pods`. Debería tener éxito.
+4.  Intentar crear un `Role` que dé `get` o `list` a `secrets`. Debería fallar.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-sensitive-role-permissions
+spec:
+  validationFailureAction: Enforce
+  rules:
+  - name: check-role-rules
+    match:
+      any:
+      - resources:
+          kinds:
+          - Role
+          - ClusterRole
+    validate:
+      message: "Roles no pueden otorgar permisos sobre 'secrets' o 'configmaps'."
+      foreach:
+      - list: "request.object.rules"
+        pattern:
+          resources:
+          - "!secrets"
+          - "!configmaps"
+```
+
+-----
+
+### Práctica 17: Mutación Basada en Anotación de Namespace
+
+**Objetivo:** Añadir un `nodeSelector` a los Pods basado en una anotación (ej: `team: billing`) presente en el `Namespace` donde se crea el Pod.
+
+**Pasos a realizar:**
+
+1.  Anotar un namespace: `kubectl annotate ns my-ns team=billing`.
+2.  Crear una `ClusterPolicy` de mutación que use `context` y `apiCall` para leer las anotaciones del `Namespace` del Pod (`{{request.namespace}}`).
+3.  La política debe parchear `spec.nodeSelector` en el Pod.
+4.  Crear un Pod en `my-ns`.
+5.  Verificar que el Pod tiene `nodeSelector: { team: billing }`.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: mutate-nodeselector-from-ns
+spec:
+  context:
+  - name: nsAnnotations
+    apiCall:
+      urlPath: "/api/v1/namespaces/{{request.namespace}}"
+      jmesPath: "metadata.annotations"
+  rules:
+  - name: add-team-nodeselector
+    match:
+      any:
+      - resources:
+          kinds:
+          - Pod
+    mutate:
+      patchStrategicMerge:
+        spec:
+          nodeSelector:
+            team: "{{ nsAnnotations.team }}"
+```
+
+-----
+
+### Práctica 18: Generar `RoleBinding` para `ServiceAccounts`
+
+**Objetivo:** Al crear un `ServiceAccount`, generar automáticamente un `RoleBinding` que le asigne un `ClusterRole` predefinido (ej: `view`) dentro de su propio namespace.
+
+**Pasos a realizar:**
+
+1.  Asegurarse de que el `ClusterRole` `view` existe.
+2.  Crear una `ClusterPolicy` de tipo `generate`.
+3.  La política debe activarse al crear `ServiceAccount`.
+4.  Debe generar un `RoleBinding` usando el nombre y namespace del `ServiceAccount` creado.
+5.  Crear un `ServiceAccount` `my-app-sa` en `test-ns`.
+6.  Verificar que existe un `RoleBinding` en `test-ns` que vincula `my-app-sa` al rol `view`.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: generate-sa-rolebinding
+spec:
+  rules:
+  - name: bind-sa-to-view
+    match:
+      any:
+      - resources:
+          kinds:
+          - ServiceAccount
+    generate:
+      kind: RoleBinding
+      name: "{{request.object.name}}-view-binding"
+      namespace: "{{request.object.metadata.namespace}}"
+      data:
+        roleRef:
+          apiGroup: rbac.authorization.k8s.io
+          kind: ClusterRole
+          name: view
+        subjects:
+        - kind: ServiceAccount
+          name: "{{request.object.name}}"
+          namespace: "{{request.object.metadata.namespace}}"
+```
+
+-----
+
+### Práctica 19: Usar `PolicyException`
+
+**Objetivo:** Crear una excepción para una política existente.
+
+**Pasos a realizar:**
+
+1.  Asegurarse de que la Práctica 2 (Prohibir `latest`) esté activa y funcionando.
+2.  Crear un recurso `PolicyException`.
+3.  Configurar la excepción para que ignore la política `disallow-latest-tag` en el namespace `kube-system`.
+4.  Intentar crear un Pod con `image: nginx:latest` en `default`. Debería fallar.
+5.  Intentar crear un Pod con `image: nginx:latest` en `kube-system`. Ahora debería tener éxito.
+
+**Solución (Excepción):**
+
+```yaml
+apiVersion: kyverno.io/v1alpha2
+kind: PolicyException
+metadata:
+  name: allow-latest-in-kube-system
+  namespace: kube-system # La excepción debe estar en el NS que se excepciona
+spec:
+  policyName: disallow-latest-tag # Política a la que aplica
+  ruleNames:
+  - validate-image-tag
+  match:
+    any:
+    - resources:
+        kinds:
+        - Pod
+        namespaces:
+        - kube-system # Recursos exentos
+```
+
+-----
+
+### Práctica 20: Sincronizar un `ConfigMap` a todos los Namespaces
+
+**Objetivo:** Mantener una copia de un `ConfigMap` central (ej: `global-config`) en todos los `Namespaces` (excepto los de sistema).
+
+**Pasos a realizar:**
+
+1.  Crear el `ConfigMap` maestro en un namespace (ej: `default`).
+2.  Crear una `ClusterPolicy` de tipo `generate` que se active en la creación de `Namespace`.
+3.  La política debe usar `clone` para copiar el `ConfigMap` maestro al nuevo `Namespace`.
+4.  Usar `exclude` para evitar copiarlo a `kube-system` o `kyverno`.
+5.  Crear un `Namespace` `app-ns-1`.
+6.  Verificar que `global-config` existe en `app-ns-1`.
+
+**Solución (Política):**
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: sync-global-configmap
+spec:
+  rules:
+  - name: clone-configmap
+    match:
+      any:
+      - resources:
+          kinds:
+          - Namespace
+    exclude:
+      any:
+      - resources:
+          namespaces:
+          - kube-system
+          - kube-public
+          - kube-node-lease
+          - kyverno
+    generate:
+      kind: ConfigMap
+      name: global-config
+      namespace: "{{request.object.metadata.name}}" # Clonar al nuevo NS
+      clone:
+        namespace: default # NS del ConfigMap maestro
+        name: global-config
+```
