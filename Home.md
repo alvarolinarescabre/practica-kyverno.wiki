@@ -843,7 +843,7 @@ spec:
 1.  Anotar un namespace: `kubectl annotate ns my-ns team=billing`.
 2.  Crear una `ClusterPolicy` de mutación que use `context` y `apiCall` para leer las anotaciones del `Namespace` del Pod (`{{request.namespace}}`).
 3.  La política debe parchear `spec.nodeSelector` en el Pod.
-4.  Crear un Pod en `my-ns`.
+4.  Crear un anotacion en el Namespace **default**: `kubectl annotate namespace default team=backend --overwrite`.
 5.  Verificar que el Pod tiene `nodeSelector: { team: billing }`.
 
 **Solución (Política):**
