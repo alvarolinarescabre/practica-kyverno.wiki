@@ -987,11 +987,11 @@ spec:
 **Solución (Excepción):**
 
 ```yaml
-apiVersion: kyverno.io/v1alpha2
+apiVersion: kyverno.io/v2
 kind: PolicyException
 metadata:
   name: allow-latest-in-kube-system
-  namespace: kube-system # La excepción debe estar en el NS que se excepciona
+  namespace: kyverno # La excepción debe estar en el NS que se excepciona
 spec:
   policyName: disallow-latest-tag # Política a la que aplica
   ruleNames:
