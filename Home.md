@@ -8,8 +8,8 @@
 
 **Prerrequisitos:**
 
-  * **Minikube** instalado: [[Instrucciones de Minikube](https://minikube.sigs.k8s.io/docs/start/)](https://minikube.sigs.k8s.io/docs/start/)
-  * **Helm (v3+)** instalado: [[Instrucciones de Helm](https://helm.sh/docs/intro/install/)](https://helm.sh/docs/intro/install/)
+  * **Minikube** instalado: [Instrucciones de Minikube](https://minikube.sigs.k8s.io/docs/start/)
+  * **Helm (v3+)** instalado: [Instrucciones de Helm](https://helm.sh/docs/intro/install/)
   * **kubectl** instalado y configurado para Minikube.
 
 **Pasos a realizar:**
