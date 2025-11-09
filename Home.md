@@ -536,11 +536,7 @@ metadata:
   name: validate-env-label
 spec:
   validationFailureAction: Enforce
-  context:
-  - name: allowedenvs
-    configMap:
-      name: allowed-envs
-      namespace: default # Asumiendo que el CM está en 'default'
+  background: false
   rules:
   - name: check-env-label
     match:
@@ -548,14 +544,19 @@ spec:
       - resources:
           kinds:
           - Pod
+    context:
+    - name: allowedenvs
+      configMap:
+        name: allowed-envs
+        namespace: default
     validate:
       message: "La etiqueta 'env' debe ser una de las permitidas en el ConfigMap 'allowed-envs'."
       deny:
         conditions:
           any:
-          - key: "{{ request.object.metadata.labels.env }}"
-            operator: NotIn
-            value: "{{ allowedenvs.data.envs | split(@, ',') }}"
+          - key: "{{ request.object.metadata.labels.env || '' }}"
+            operator: AnyNotIn
+            value: "{{ allowedenvs.data.envs }}"
 ```
 
 -----
