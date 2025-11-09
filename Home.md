@@ -1,6 +1,12 @@
 # ¡Bienvenidos a la práctica de Kyverno!
 
+Aquí tienes 20 prácticas de Kyverno para Kubernetes, estructuradas desde un nivel básico hasta uno avanzado, en formato Markdown listo para usar en una Wiki de GitHub.
+
 -----
+
+# 20 Prácticas de Kyverno para Kubernetes (K8s)
+
+Esta guía proporciona 20 ejercicios prácticos para aprender y dominar Kyverno, un motor de políticas nativo para Kubernetes. Las prácticas están divididas en niveles básico, intermedio y avanzado.
 
 ## Nivel Básico
 
