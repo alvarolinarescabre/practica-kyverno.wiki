@@ -621,6 +621,7 @@ metadata:
   name: disallow-hostpath
 spec:
   validationFailureAction: Enforce
+  background: true
   rules:
   - name: check-hostpath
     match:
@@ -630,10 +631,12 @@ spec:
           - Pod
     validate:
       message: "Volúmenes 'hostPath' están prohibidos."
-      pattern:
-        spec:
-          =(volumes):
-            - (hostPath): null # Si hostPath existe (incluso vacío), falla.
+      deny:
+        conditions:
+          any:
+          - key: "{{ request.object.spec.volumes[?hostPath] | length(@) }}"
+            operator: GreaterThan
+            value: 0
 ```
 
 -----
