@@ -33,9 +33,11 @@ helm repo update
 # 3. Instalar Kyverno usando Helm
 # El comando --create-namespace creará el namespace 'kyverno' automáticamente.
 helm install kyverno kyverno/kyverno -n kyverno --create-namespace
+```
 
-# 4. Crear una **ClusterRole** y un **ClusterRoleBinding** para **Kyverno**:
+4. Crear una **ClusterRole** y un **ClusterRoleBinding** para **Kyverno**:
 
+```yaml
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -67,9 +69,10 @@ subjects:
 - kind: ServiceAccount
   name: kyverno-background-controller
   namespace: kyverno
+```
+5. Applicarlos:
 
-# 5. Applicarlos:
-
+```yaml
 # Aplicar los permisos
 kubectl apply -f kyverno-generate-permissions.yaml
 
