@@ -854,11 +854,7 @@ kind: ClusterPolicy
 metadata:
   name: mutate-nodeselector-from-ns
 spec:
-  context:
-  - name: nsAnnotations
-    apiCall:
-      urlPath: "/api/v1/namespaces/{{request.namespace}}"
-      jmesPath: "metadata.annotations"
+  background: true
   rules:
   - name: add-team-nodeselector
     match:
@@ -866,6 +862,16 @@ spec:
       - resources:
           kinds:
           - Pod
+    context:
+    - name: nsAnnotations
+      apiCall:
+        urlPath: "/api/v1/namespaces/{{ request.namespace }}"
+        jmesPath: "metadata.annotations"
+    preconditions:
+      all:
+      - key: "{{ nsAnnotations.team || '' }}"
+        operator: NotEquals
+        value: ""
     mutate:
       patchStrategicMerge:
         spec:
