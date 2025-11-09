@@ -1044,6 +1044,7 @@ spec:
           - kube-node-lease
           - kyverno
     generate:
+      apiVersion: v1
       kind: ConfigMap
       name: global-config
       namespace: "{{request.object.metadata.name}}" # Clonar al nuevo NS
