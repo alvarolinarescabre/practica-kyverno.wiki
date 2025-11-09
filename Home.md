@@ -768,6 +768,9 @@ metadata:
   name: verify-image-signatures
 spec:
   validationFailureAction: Enforce
+  background: false
+  webhookTimeoutSeconds: 30
+  failurePolicy: Fail
   rules:
   - name: check-image-signature
     match:
@@ -777,14 +780,15 @@ spec:
           - Pod
     verifyImages:
     - imageReferences:
-      - "mycorp.registry.io/app/*" # Imágenes a verificar
+      - "gcr.io/google-containers/pause:*"
       attestors:
       - count: 1
         entries:
         - keys:
             publicKeys: |
               -----BEGIN PUBLIC KEY-----
-              MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...
+              MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWqTJ/cSamXHYVUvXVG63VQAxhr8y
+              qt2lf3WvujREz8vMsnB0khe5C4ZUc/VpPpxR1alQmo607RvJ53c43hnfIQ==
               -----END PUBLIC KEY-----
 ```
 
