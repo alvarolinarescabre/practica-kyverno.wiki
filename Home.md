@@ -698,11 +698,7 @@ metadata:
   name: unique-ingress-host
 spec:
   validationFailureAction: Enforce
-  context:
-  - name: allhosts
-    apiCall:
-      urlPath: "/apis/networking.k8s.io/v1/ingresses"
-      jmesPath: "items[].spec.rules[].host" # Obtiene todos los hosts de todos los ingresses
+  background: false
   rules:
   - name: check-host-uniqueness
     match:
@@ -710,15 +706,35 @@ spec:
       - resources:
           kinds:
           - Ingress
+    context:
+    - name: allhosts
+      apiCall:
+        urlPath: "/apis/networking.k8s.io/v1/ingresses"
+        jmesPath: "items[].spec.rules[].host"
+    - name: currentnamespace
+      variable:
+        value: "{{ request.object.metadata.namespace }}"
+        jmesPath: '@'
+    - name: currentname
+      variable:
+        value: "{{ request.object.metadata.name }}"
+        jmesPath: '@'
+    preconditions:
+      all:
+      - key: "{{ request.operation || 'CREATE' }}"
+        operator: AnyIn
+        value:
+        - CREATE
+        - UPDATE
     validate:
-      message: "El host '{{request.object.spec.rules[0].host}}' ya está en uso."
+      message: "El host ya está en uso por otro Ingress."
       foreach:
-      - list: "request.object.spec.rules"
+      - list: "request.object.spec.rules[?host]"
         deny:
           conditions:
             any:
             - key: "{{ element.host }}"
-              operator: In
+              operator: AnyIn
               value: "{{ allhosts }}"
 ```
 
