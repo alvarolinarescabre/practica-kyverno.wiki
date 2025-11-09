@@ -2,6 +2,75 @@
 
 -----
 
+### Práctica 0: Instalación de Kyverno en Minikube
+
+**Objetivo:** Desplegar Kyverno en un clúster local de Minikube para preparar el entorno para las siguientes prácticas. Kyverno se instalará usando Helm, que es el método recomendado.
+
+**Prerrequisitos:**
+
+  * **Minikube** instalado: [[Instrucciones de Minikube](https://minikube.sigs.k8s.io/docs/start/)](https://minikube.sigs.k8s.io/docs/start/)
+  * **Helm (v3+)** instalado: [[Instrucciones de Helm](https://helm.sh/docs/intro/install/)](https://helm.sh/docs/intro/install/)
+  * **kubectl** instalado y configurado para Minikube.
+
+**Pasos a realizar:**
+
+1.  Iniciar un clúster de Minikube (se recomienda darle suficiente memoria, ej. 4GB).
+2.  Añadir el repositorio de Helm oficial de Kyverno.
+3.  Actualizar la información del repositorio de Helm.
+4.  Instalar el *chart* de Helm de Kyverno en un nuevo namespace llamado `kyverno`.
+5.  Verificar que todos los pods de Kyverno se desplieguen y alcancen el estado `Running`.
+
+**Solución (Comandos de Instalación):**
+
+```bash
+# 1. Añadir el repositorio de Helm de Kyverno
+helm repo add kyverno https://kyverno.github.io/kyverno/
+
+# 2. Actualizar los repositorios de Helm
+helm repo update
+
+# 3. Instalar Kyverno usando Helm
+# El comando --create-namespace creará el namespace 'kyverno' automáticamente.
+helm install kyverno kyverno/kyverno -n kyverno --create-namespace
+```
+
+<details>
+<summary><b>Pruebas y Verificación</b></summary>
+
+---
+
+**1. Comando de Verificación**
+
+Después de ejecutar el comando `helm install`, espera uno o dos minutos. Luego, usa `kubectl get pods` para verificar el estado de los componentes de Kyverno en su namespace.
+
+Puedes usar `--watch` para ver cómo se inician en tiempo real.
+
+```bash
+# Verificar los pods en el namespace 'kyverno'
+kubectl get pods -n kyverno --watch
+```
+
+**2. Resultado Esperado**
+
+Deberías ver varios pods (para el controlador de admisión, controlador de background, reportes, etc.). Los nombres exactos variarán, pero todos deben alcanzar el estado `Running` con `READY 1/1`.
+
+*Resultado Esperado (ejemplo):*
+
+```
+NAME                                             READY   STATUS    RESTARTS   AGE
+kyverno-admission-controller-xxxxxxxxx-xxxxx     1/1     Running   0          90s
+kyverno-background-controller-xxxxxxxxx-xxxxx    1/1     Running   0          90s
+kyverno-cleanup-controller-xxxxxxxxx-xxxxx       1/1     Running   0          90s
+kyverno-reports-controller-xxxxxxxxx-xxxxx       1/1     Running   0          90s
+```
+
+Una vez que todos los pods estén `Running`, tu entorno Minikube está listo para empezar con las prácticas de Kyverno.
+
+</details>
+
+-----
+-----
+
 ## Nivel Básico
 
 En este nivel, nos enfocaremos en reglas simples de `validate` (validación) y `mutate` (mutación).
