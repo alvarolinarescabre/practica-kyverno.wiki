@@ -592,7 +592,7 @@ spec:
         spec:
           containers:
           - name: logging-proxy
-            image: fluentd:v1.14
+            image: fluentd:v1.19-1
             resources:
               limits:
                 memory: "128Mi"
