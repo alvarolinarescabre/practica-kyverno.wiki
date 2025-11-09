@@ -114,16 +114,17 @@ spec:
 
 -----
 
-### Práctica 2: Prohibir la Etiqueta `latest` en Imágenes
+### Práctica 2: Prohibir la Etiqueta vacías y `latest` en Imágenes
 
-**Objetivo:** Evitar que los contenedores usen la etiqueta `latest` en sus imágenes.
+**Objetivo:** Evitar que los contenedores usen la etiqueta vacía y `latest` en sus imágenes.
 
 **Pasos a realizar:**
 
 1.  Crear una `ClusterPolicy` que valide los Pods.
-2.  La política debe inspeccionar `spec.containers` y fallar si alguna imagen termina en `:latest`.
-3.  Intentar crear un Pod con `image: nginx:latest`. Debería fallar.
-4.  Intentar crear un Pod con `image: nginx:1.23`. Debería tener éxito.
+2.  La política debe inspeccionar `spec.containers` y fallar si alguna imagen termina en `:latest` o vacía.
+3.  Intentar crear un Pod con `image: nginx`. Debería fallar.
+4.  Intentar crear un Pod con `image: nginx:latest`. Debería fallar.
+5.  Intentar crear un Pod con `image: nginx:1.23`. Debería tener éxito.
 
 **Solución (Política):**
 
@@ -131,22 +132,118 @@ spec:
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
-  name: disallow-latest-tag
+  name: disallow-empty-and-latest-image-tags
 spec:
   validationFailureAction: Enforce
+  background: false
   rules:
-  - name: validate-image-tag
+  - name: require-image-tag-pod
     match:
-      any:
-      - resources:
-          kinds:
-          - Pod
+      resources:
+        kinds:
+        - Pod
     validate:
-      message: "Usar la etiqueta ':latest' en imágenes está prohibido."
-      pattern:
-        spec:
-          containers:
-          - image: "!*:latest" # No debe terminar en :latest
+      message: "Todas las imágenes de contenedores e initContainers deben incluir un tag explícito (ej. image:tag)."
+      foreach:
+      - list: "request.object.spec.containers"
+        pattern:
+          image: "*:*"
+      - list: "request.object.spec.initContainers"
+        pattern:
+          image: "*:*"
+
+  - name: ban-latest-tag-pod
+    match:
+      resources:
+        kinds:
+        - Pod
+    validate:
+      message: "Está prohibido usar el tag 'latest' en las imágenes."
+      foreach:
+      - list: "request.object.spec.containers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+      - list: "request.object.spec.initContainers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+
+  - name: require-image-tag-workloads
+    match:
+      resources:
+        kinds:
+        - Deployment
+        - StatefulSet
+        - DaemonSet
+        - ReplicaSet
+        - Job
+        - CronJob
+        - PodTemplate
+    validate:
+      message: "Todas las imágenes en plantillas de Pod deben incluir un tag explícito (ej. image:tag)."
+      foreach:
+      - list: "request.object.spec.template.spec.containers"
+        pattern:
+          image: "*:*"
+      - list: "request.object.spec.template.spec.initContainers"
+        pattern:
+          image: "*:*"
+      - list: "request.object.spec.jobTemplate.spec.template.spec.containers"
+        pattern:
+          image: "*:*"
+      - list: "request.object.spec.jobTemplate.spec.template.spec.initContainers"
+        pattern:
+          image: "*:*"
+
+  - name: ban-latest-tag-workloads
+    match:
+      resources:
+        kinds:
+        - Deployment
+        - StatefulSet
+        - DaemonSet
+        - ReplicaSet
+        - Job
+        - CronJob
+        - PodTemplate
+    validate:
+      message: "Está prohibido usar el tag 'latest' en las imágenes de las plantillas de Pod."
+      foreach:
+      - list: "request.object.spec.template.spec.containers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+      - list: "request.object.spec.template.spec.initContainers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+      - list: "request.object.spec.jobTemplate.spec.template.spec.containers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+      - list: "request.object.spec.jobTemplate.spec.template.spec.initContainers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
 ```
 
 -----
