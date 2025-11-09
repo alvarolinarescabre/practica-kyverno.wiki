@@ -34,6 +34,52 @@ helm repo update
 helm install kyverno kyverno/kyverno -n kyverno --create-namespace
 ```
 
+# 4. Crear una **ClusterRole** y un **ClusterRoleBinding** para **Kyverno**:
+
+```yaml
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kyverno-generate-rolebindings
+rules:
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - rolebindings
+  verbs:
+  - create
+  - get
+  - list
+  - patch
+  - update
+  - watch
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kyverno-generate-rolebindings
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kyverno-generate-rolebindings
+subjects:
+- kind: ServiceAccount
+  name: kyverno-background-controller
+  namespace: kyverno
+```
+
+# 5. Applicarlos:
+
+```yaml
+# Aplicar los permisos
+kubectl apply -f kyverno-generate-permissions.yaml
+
+# Verificar que se aplicaron
+kubectl get clusterrolebinding kyverno-generate-rolebindings
+```
+
 <details>
 <summary><b>Pruebas y Verificación</b></summary>
 
