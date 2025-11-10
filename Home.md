@@ -21,7 +21,9 @@
 5.  Verificar que todos los pods de Kyverno se desplieguen y alcancen el estado `Running`.
 6.  Crear ClusterRole y ClusterRoleBinding necesarios para Kyverno.
 
-**Solución (Comandos de Instalación):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```bash
 # 1. Añadir el repositorio de Helm de Kyverno
@@ -78,6 +80,7 @@ kubectl apply -f kyverno-generate-permissions.yaml
 # Verificar que se aplicaron
 kubectl get clusterrolebinding kyverno-generate-rolebindings
 ```
+</details>
 
 <details>
 <summary><b>Pruebas y Verificación</b></summary>
@@ -133,7 +136,9 @@ En este nivel, nos enfocaremos en reglas simples de `validate` (validación) y `
 3.  Intentar crear un Pod sin la etiqueta `app`. Debería fallar.
 4.  Intentar crear un Pod con la etiqueta `app: myapp`. Debería tener éxito.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -156,7 +161,7 @@ spec:
           labels:
             app: "?*" # '?' = debe existir, '*' = cualquier valor
 ```
-
+</details>
 -----
 
 ### Práctica 2: Prohibir la Etiqueta vacías y `latest` en Imágenes
@@ -171,7 +176,9 @@ spec:
 4.  Intentar crear un Pod con `image: nginx:latest`. Debería fallar.
 5.  Intentar crear un Pod con `image: nginx:1.23`. Debería tener éxito.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -290,6 +297,7 @@ spec:
               operator: Equals
               value: "latest"
 ```
+</details>
 
 -----
 
@@ -304,7 +312,9 @@ spec:
 3.  Crear un nuevo `Namespace` sin la etiqueta `owner`.
 4.  Verificar el `Namespace` creado (usando `kubectl get ns <name> -o yaml`) y confirmar que la etiqueta fue añadida.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -325,6 +335,7 @@ spec:
           labels:
             +(owner): platform-team # '+' = añadir si no existe
 ```
+</details>
 
 -----
 
@@ -339,7 +350,9 @@ spec:
 3.  Intentar crear un Pod sin límites. Debería fallar.
 4.  Intentar crear un Pod con límites definidos. Debería tener éxito.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -365,6 +378,7 @@ spec:
                 memory: "?*"
                 cpu: "?*"
 ```
+</details>
 
 -----
 
@@ -379,7 +393,9 @@ spec:
 3.  Intentar crear un `Pod` en el namespace `default`. Debería fallar.
 4.  Intentar crear un `Pod` en otro namespace (ej: `kube-system`). Debería tener éxito (asumiendo que no hay otras políticas).
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -401,6 +417,7 @@ spec:
       message: "No se permite crear Pods en el namespace 'default'."
       deny: {} # Denegar cualquier recurso que coincida
 ```
+</details>
 
 -----
 
@@ -415,7 +432,9 @@ spec:
 3.  Crear un `Pod` sin `imagePullPolicy`.
 4.  Inspeccionar el Pod (`kubectl get pod <name> -o yaml`) y verificar que `imagePullPolicy: IfNotPresent` fue añadido.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -437,6 +456,7 @@ spec:
           - (image): "*" # Ancla: aplicar a todos los contenedores
             imagePullPolicy: "?(IfNotPresent)" # '?' = añadir si no existe
 ```
+</details>
 
 -----
 
@@ -457,7 +477,9 @@ Aquí introducimos reglas de `generate`, uso de `context` (ConfigMaps) y validac
 3.  Intentar crear un Pod con `image: nginx`. Debería fallar (es de `docker.io`).
 4.  Intentar crear un Pod con `image: gcr.io/google-containers/pause:3.2`. Debería tener éxito.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -480,6 +502,7 @@ spec:
         pattern:
           image: "gcr.io/*|mycorp.registry.io/*"
 ```
+</details>
 
 -----
 
@@ -495,7 +518,9 @@ spec:
 4.  Crear un `Namespace` llamado `test-ns`.
 5.  Verificar que la `NetworkPolicy` `default-deny` existe en `test-ns`.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -521,6 +546,7 @@ spec:
           - Ingress
           - Egress
 ```
+</details>
 
 -----
 
@@ -535,7 +561,9 @@ spec:
 3.  Intentar crear un `Service` con `type: LoadBalancer`. Debería fallar.
 4.  Intentar crear un `Service` con `type: ClusterIP` o `NodePort`. Debería tener éxito.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -558,6 +586,8 @@ spec:
           type: "!LoadBalancer"
 ```
 
+</details>
+
 -----
 
 ### Práctica 10: Validar Etiquetas contra un `ConfigMap`
@@ -572,7 +602,9 @@ spec:
 4.  Intentar crear un Pod con `env: staging`. Debería tener éxito.
 5.  Intentar crear un Pod con `env: test`. Debería fallar.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -603,6 +635,7 @@ spec:
             operator: AnyNotIn
             value: "{{ allowedenvs.data.envs }}"
 ```
+</details>
 
 -----
 
@@ -617,7 +650,9 @@ spec:
 3.  Crear un Pod simple (ej: `nginx`).
 4.  Inspeccionar el Pod (`kubectl describe pod <name>`) y verificar que el contenedor sidecar está presente y corriendo.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -644,6 +679,8 @@ spec:
                 cpu: "100m"
 ```
 
+</details>
+
 -----
 
 ### Práctica 12: Prohibir `hostPath`
@@ -657,7 +694,9 @@ spec:
 3.  Intentar crear un Pod con un volumen `hostPath`. Debería fallar.
 4.  Intentar crear un Pod con un volumen `emptyDir`. Debería tener éxito.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -683,6 +722,7 @@ spec:
             operator: GreaterThan
             value: 0
 ```
+</details>
 
 -----
 
@@ -697,7 +737,9 @@ spec:
 3.  Intentar crear un `Ingress` sin esa anotación. Debería fallar.
 4.  Intentar crear un `Ingress` con la anotación (ej: `nginx`). Debería tener éxito.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -720,6 +762,7 @@ spec:
           annotations:
             "kubernetes.io/ingress.class": "?*"
 ```
+</details>
 
 -----
 
@@ -734,7 +777,9 @@ spec:
 3.  Crear un `Ingress` `app1.example.com`. Debería tener éxito.
 4.  Intentar crear *otro* `Ingress` (en cualquier namespace) para `app1.example.com`. Debería fallar.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -783,6 +828,8 @@ spec:
               value: "{{ allhosts }}"
 ```
 
+</details>
+
 -----
 
 ## Nivel Avanzado
@@ -803,8 +850,9 @@ En este nivel, combinamos `apiCall`, `verifyImages` (firmas), `PolicyException` 
 4.  Intentar desplegar una imagen no firmada. Debería fallar.
 5.  Intentar desplegar una imagen firmada con esa clave. Debería tener éxito.
 
-**Solución (Política):**
-*(Nota: Esta es una configuración simplificada usando una clave estática).*
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 Instalamos **Cosign**:
 
@@ -871,6 +919,7 @@ spec:
               MFkwEwYHK...
               -----END PUBLIC KEY-----
 ```
+</deatils>
 
 -----
 
@@ -885,7 +934,9 @@ spec:
 3.  Intentar crear un `Role` que dé `get` a `pods`. Debería tener éxito.
 4.  Intentar crear un `Role` que dé `get` o `list` a `secrets`. Debería fallar.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -911,6 +962,7 @@ spec:
           - "!secrets"
           - "!configmaps"
 ```
+</details>
 
 -----
 
@@ -926,7 +978,9 @@ spec:
 4.  Crear un anotacion en el Namespace **default**: `kubectl annotate namespace default team=backend --overwrite`.
 5.  Verificar que el Pod tiene `nodeSelector: { team: billing }`.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -958,6 +1012,7 @@ spec:
           nodeSelector:
             team: "{{ nsAnnotations.team }}"
 ```
+</details>
 
 -----
 
@@ -974,7 +1029,9 @@ spec:
 5.  Crear un `ServiceAccount` `my-app-sa` en `test-ns`.
 6.  Verificar que existe un `RoleBinding` en `test-ns` que vincula `my-app-sa` al rol `view`.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -1003,6 +1060,7 @@ spec:
           name: "{{request.object.name}}"
           namespace: "{{request.object.metadata.namespace}}"
 ```
+</details>
 
 -----
 
@@ -1018,7 +1076,9 @@ spec:
 4.  Intentar crear un Pod con `image: nginx:latest` en `default`. Debería fallar.
 5.  Intentar crear un Pod con `image: nginx:latest` en `kube-system`. Ahora debería tener éxito.
 
-**Solución (Excepción):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v2
@@ -1039,6 +1099,8 @@ spec:
         - kube-system # Recursos exentos
 ```
 
+</details>
+
 -----
 
 ### Práctica 20: Sincronizar un `ConfigMap` a todos los Namespaces
@@ -1054,7 +1116,9 @@ spec:
 5.  Crear un `Namespace` `app-ns-1`.
 6.  Verificar que `global-config` existe en `app-ns-1`.
 
-**Solución (Política):**
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
 
 ```yaml
 apiVersion: kyverno.io/v1
@@ -1086,3 +1150,4 @@ spec:
         namespace: default # NS del ConfigMap maestro
         name: global-config
 ```
+</details>
