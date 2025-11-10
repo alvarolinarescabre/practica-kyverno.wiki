@@ -919,7 +919,7 @@ spec:
               MFkwEwYHK...
               -----END PUBLIC KEY-----
 ```
-</deatils>
+</details>
 
 -----
 
