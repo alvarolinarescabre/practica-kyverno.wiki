@@ -807,6 +807,42 @@ En este nivel, combinamos `apiCall`, `verifyImages` (firmas), `PolicyException` 
 **Solución (Política):**
 *(Nota: Esta es una configuración simplificada usando una clave estática).*
 
+Instalamos **Cosign**:
+
+```bash
+LATEST_VERSION=$(curl https://api.github.com/repos/sigstore/cosign/releases/latest | grep tag_name | cut -d : -f2 | tr -d "v\", ")
+curl -O -L "https://github.com/sigstore/cosign/releases/latest/download/cosign_${LATEST_VERSION}_amd64.deb"
+sudo dpkg -i cosign_${LATEST_VERSION}_amd64.deb
+```
+
+Generamos el par de llaves de **Cosign**:
+
+```bash
+cosign generate-key-pair
+```
+
+Crear secret con la clave pública
+
+```bash
+kubectl create secret generic cosign-public-key \
+  -n kyverno \
+  --from-file=cosign.pub=cosign.pub
+```
+
+Verificar
+
+```bash
+kubectl get secret cosign-public-key -n kyverno -o yaml
+```
+
+Ver y copiar la llave pública de **Cosign**:
+
+```bash
+cat cosign.pub
+```
+
+Ahora creamos el **ClusterPolicy** con la llave anteriormente copiada:
+
 ```yaml
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
@@ -833,8 +869,7 @@ spec:
         - keys:
             publicKeys: |
               -----BEGIN PUBLIC KEY-----
-              MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWqTJ/cSamXHYVUvXVG63VQAxhr8y
-              qt2lf3WvujREz8vMsnB0khe5C4ZUc/VpPpxR1alQmo607RvJ53c43hnfIQ==
+              MFkwEwYHK...
               -----END PUBLIC KEY-----
 ```
 
