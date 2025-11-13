@@ -12,15 +12,6 @@
   * **Helm (v3+)** instalado: [Instrucciones de Helm](https://helm.sh/docs/intro/install/)
   * **kubectl** instalado y configurado para Minikube.
 
-**Pasos a realizar:**
-
-1.  Iniciar un clúster de Minikube (se recomienda darle suficiente memoria, ej. 4GB).
-2.  Añadir el repositorio de Helm oficial de Kyverno.
-3.  Actualizar la información del repositorio de Helm.
-4.  Instalar el *chart* de Helm de Kyverno en un nuevo namespace llamado `kyverno`.
-5.  Verificar que todos los pods de Kyverno se desplieguen y alcancen el estado `Running`.
-6.  Crear ClusterRole y ClusterRoleBinding necesarios para Kyverno.
-
 **Solución:**
 <details>
 <summary><b>Solución</b></summary>
