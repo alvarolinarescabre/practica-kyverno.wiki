@@ -1160,30 +1160,23 @@ Objetivo: Implementar el perfil "Restricted" (Restringido) de los [Estándares d
 
 Pasos a realizar:
 
-Crear una ClusterPolicy de validación que se aplique a los Pods.
+Crear una **ClusterPolicy** de validación que se aplique a los **Pods**.
 
 La política debe usar foreach para inspeccionar todos los containers e initContainers.
 
 La política debe forzar:
 
-allowPrivilegeEscalation: false
+   - allowPrivilegeEscalation: false
 
-runAsNonRoot: true (o un runAsUser > 0)
+   - runAsNonRoot: true (o un runAsUser > 0)
 
-capabilities.drop: ["ALL"]
+   - capabilities.drop: ["ALL"]
 
-seccompProfile.type: "RuntimeDefault" o "Localhost"
+   - seccompProfile.type: "RuntimeDefault" o "Localhost"
 
 Intentar desplegar un Pod simple (como nginx), que se ejecuta como root. Debería fallar.
 
 Intentar desplegar un Pod configurado explícitamente para cumplir con estas reglas. Debería tener éxito.
-
-**NOTA**: Usar la documentación de políticas de **Kyverno** que [está acá](https://kyverno.io/policies/?policytypes=Best%2520Practices).
-
-
-Esta es una práctica de seguridad fundamental en Kubernetes. Forzar el perfil "Restricted" es la mejor práctica para la mayoría de las cargas de trabajo (workloads).
-
-Aquí tienes la solución completa, dividida en la política de Kyverno y los dos Pods de prueba.
 
 **Solución:**
 <details>
