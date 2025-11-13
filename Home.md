@@ -1151,3 +1151,51 @@ spec:
         name: global-config
 ```
 </details>
+
+-----
+
+Práctica 21: Forzar Estándares de Seguridad de Pods (Restricted)
+Objetivo: Implementar el perfil "Restricted" (Restringido) de los [Estándares de Seguridad de Pods (PSS)](https://kubernetes.io/docs/concepts/security/pod-security-standards/) de Kubernetes. Esta es una política de "defensa en profundidad" que bloquea la mayoría de los vectores de ataque comunes.
+
+Pasos a realizar:
+
+Crear una ClusterPolicy de validación que se aplique a los Pods.
+
+La política debe usar foreach para inspeccionar todos los containers e initContainers.
+
+La política debe forzar:
+
+allowPrivilegeEscalation: false
+
+runAsNonRoot: true (o un runAsUser > 0)
+
+capabilities.drop: ["ALL"]
+
+seccompProfile.type: "RuntimeDefault" o "Localhost"
+
+Intentar desplegar un Pod simple (como nginx), que se ejecuta como root. Debería fallar.
+
+Intentar desplegar un Pod configurado explícitamente para cumplir con estas reglas. Debería tener éxito.
+
+**NOTA**: Usar la documentación de políticas de **Kyverno** que [está acá](https://kyverno.io/policies/?policytypes=Best%2520Practices).
+
+-----
+
+Práctica 22: Mutar Pods con Datos del ServiceAccount
+Objetivo: Añadir automáticamente una anotación a los Pods (cost-center: ...) que se copia desde una anotación en el ServiceAccount (SA) que utiliza el Pod.
+
+Pasos a realizar:
+
+Crear un ServiceAccount y añadirle la anotación cost-center: "cc-12345".
+
+Crear una ClusterPolicy de mutación que se aplique a los Pods.
+
+La política debe usar context y apiCall para leer el ServiceAccount especificado en spec.serviceAccountName del Pod.
+
+La política debe extraer la anotación cost-center del SA.
+
+La política debe usar patchStrategicMerge para añadir esa anotación al Pod que se está creando.
+
+Crear un Pod que use dicho ServiceAccount y verificar que la anotación se inyecta.
+
+**NOTA**: Usar la documentación de políticas de **Kyverno** que [está acá](https://kyverno.io/policies/?policytypes=Best%2520Practices).
