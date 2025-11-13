@@ -1189,7 +1189,7 @@ Aquí tienes la solución completa, dividida en la política de Kyverno y los do
 <details>
 <summary><b>Solución</b></summary>
 
-### 1. La ClusterPolicy de Kyverno (PSS Restricted)
+1. La ClusterPolicy de Kyverno (PSS Restricted)
 
 Esta `ClusterPolicy` aplica las cuatro reglas que has especificado. Utiliza `foreach` para iterar sobre todos los `containers` e `initContainers` y un `anyPattern` para manejar la condición "OR" de `runAsNonRoot` / `runAsUser`.
 
@@ -1263,7 +1263,7 @@ kubectl apply -f ruta/a/esta/politica.yaml
 
 -----
 
-### 2. Prueba de Fallo (Pod no Cumple)
+2. Prueba de Fallo (Pod no Cumple)
 
 Este es un Pod `nginx` estándar. Falla la validación por múltiples razones:
 
@@ -1306,7 +1306,7 @@ pss-restricted:
 
 -----
 
-### 3\. Prueba de Éxito (Pod Cumple)
+3. Prueba
 
 Este Pod (usando `busybox`) define explícitamente un `securityContext` que cumple con **todas** las reglas de la política "Restricted".
 
