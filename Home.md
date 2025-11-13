@@ -1180,23 +1180,190 @@ Intentar desplegar un Pod configurado explícitamente para cumplir con estas reg
 
 **NOTA**: Usar la documentación de políticas de **Kyverno** que [está acá](https://kyverno.io/policies/?policytypes=Best%2520Practices).
 
+
+Esta es una práctica de seguridad fundamental en Kubernetes. Forzar el perfil "Restricted" es la mejor práctica para la mayoría de las cargas de trabajo (workloads).
+
+Aquí tienes la solución completa, dividida en la política de Kyverno y los dos Pods de prueba.
+
+**Solución:**
+<details>
+<summary><b>Solución</b></summary>
+### 1. La ClusterPolicy de Kyverno (PSS Restricted)
+
+Esta `ClusterPolicy` aplica las cuatro reglas que has especificado. Utiliza `foreach` para iterar sobre todos los `containers` e `initContainers` y un `anyPattern` para manejar la condición "OR" de `runAsNonRoot` / `runAsUser`.
+
+```yaml
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: pss-restricted
+  annotations:
+    policies.kyverno.io/title: "Forzar Perfil PSS Restricted"
+    policies.kyverno.io/category: "Pod Security Standards (Restricted)"
+    policies.kyverno.io/description: >-
+      Esta política aplica los estándares 'Restricted' de seguridad de Pods (PSS).
+      Bloquea la escalada de privilegios, exige correr como no-root,
+      elimina todas las capabilities y exige un perfil seccomp seguro.
+spec:
+  validationFailureAction: Enforce # Bloquea los Pods que no cumplan
+  background: true                 # Escanea también recursos existentes
+  rules:
+  - name: "enforce-pss-restricted-profile"
+    match:
+      any:
+      - resources:
+          kinds:
+            - Pod
+    validate:
+      message: >-
+        El Pod viola el perfil 'Restricted' de PSS. Todos los contenedores
+        (incluyendo initContainers) deben cumplir:
+        1. allowPrivilegeEscalation: false
+        2. runAsNonRoot: true (o runAsUser > 0)
+        3. capabilities.drop: ["ALL"]
+        4. seccompProfile.type: "RuntimeDefault" o "Localhost"
+      # Usamos foreach para aplicar las reglas a CADA contenedor
+      foreach:
+      - list: "request.object.spec.containers | [] + request.object.spec.initContainers | []"
+        # Usamos anyPattern para manejar la lógica OR de runAsNonRoot / runAsUser
+        anyPattern:
+        # Escenario 1: Cumple usando runAsNonRoot: true
+        - securityContext:
+            # Regla 1:
+            allowPrivilegeEscalation: false
+            # Regla 3:
+            capabilities:
+              drop: ["ALL"]
+            # Regla 4:
+            seccompProfile:
+              type: "RuntimeDefault | Localhost" # Kyverno usa "|" como OR para valores
+            # Regla 2 (Opción A):
+            runAsNonRoot: true
+            
+        # Escenario 2: Cumple usando runAsUser > 0
+        - securityContext:
+            # Regla 1:
+            allowPrivilegeEscalation: false
+            # Regla 3:
+            capabilities:
+              drop: ["ALL"]
+            # Regla 4:
+            seccompProfile:
+              type: "RuntimeDefault | Localhost"
+            # Regla 2 (Opción B):
+            runAsUser: ">0" # Kyverno entiende operadores de comparación
+```
+
+**Para aplicar esta política:**
+
+```bash
+kubectl apply -f ruta/a/esta/politica.yaml
+```
+
 -----
 
-### Práctica 22: Mutar Pods con Datos del ServiceAccount
-Objetivo: Añadir automáticamente una anotación a los Pods (cost-center: ...) que se copia desde una anotación en el ServiceAccount (SA) que utiliza el Pod.
+### 2. Prueba de Fallo (Pod no Cumple)
+
+Este es un Pod `nginx` estándar. Falla la validación por múltiples razones:
+
+  * Se ejecuta como `root` (UID 0).
+  * No define `allowPrivilegeEscalation: false`.
+  * No define `capabilities.drop: ["ALL"]`.
+  * No define `seccompProfile`.
+
+<!-- end list -->
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-que-falla
+  labels:
+    app: test-fail
+spec:
+  containers:
+  - name: nginx
+    image: nginx:latest
+```
+
+**Resultado esperado al intentar aplicarlo:**
+
+```bash
+$ kubectl apply -f pod-fail.yaml
+Error from server:
+admission webhook "validate.kyverno.svc" denied the request:
+
+resource Pod/default/pod-que-falla was blocked due to the following policies:
+
+pss-restricted:
+  enforce-pss-restricted-profile: 'validation error: El Pod viola el perfil ''Restricted''
+    de PSS. Todos los contenedores (incluyendo initContainers) deben cumplir:
+    1. allowPrivilegeEscalation: false 2. runAsNonRoot: true (o runAsUser > 0)
+    3. capabilities.drop: ["ALL"] 4. seccompProfile.type: "RuntimeDefault" o "Localhost".
+    Rule enforce-pss-restricted-profile failed at path /spec/containers/0/securityContext/'
+```
+
+-----
+
+### 3\. Prueba de Éxito (Pod Cumple)
+
+Este Pod (usando `busybox`) define explícitamente un `securityContext` que cumple con **todas** las reglas de la política "Restricted".
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-que-pasa
+  labels:
+    app: test-pass
+spec:
+  containers:
+  - name: busybox
+    image: busybox:1.36
+    # Comando para mantener el Pod en ejecución
+    command: ["sh", "-c", "sleep 3600"]
+    
+    # Contexto de seguridad que CUMPLE con la política
+    securityContext:
+      # Regla 1:
+      allowPrivilegeEscalation: false
+      
+      # Regla 2 (Cumple ambas opciones):
+      runAsNonRoot: true
+      runAsUser: 1001   # Un UID > 0
+      
+      # Regla 3:
+      capabilities:
+        drop:
+        - "ALL"
+        
+      # Regla 4:
+      seccompProfile:
+        type: "RuntimeDefault"
+```
+
+**Resultado esperado al intentar aplicarlo:**
+
+```bash
+$ kubectl apply -f pod-pass.yaml
+pod/pod-que-pasa created
+```
+
+El Pod se crea exitosamente porque su `securityContext` pasa la validación de la política de Kyverno.
+
+</details>
+
+-----
+
+### Práctica 22: Solvertar el problema CVE-2021-44228
+Objetivo: Solvertar el problema CVE-2021-44228.
 
 Pasos a realizar:
 
-Crear un ServiceAccount y añadirle la anotación cost-center: "cc-12345".
+Investigar que es el CVE-2021-44228.
 
 Crear una ClusterPolicy de mutación que se aplique a los Pods.
 
-La política debe usar context y apiCall para leer el ServiceAccount especificado en spec.serviceAccountName del Pod.
-
-La política debe extraer la anotación cost-center del SA.
-
-La política debe usar patchStrategicMerge para añadir esa anotación al Pod que se está creando.
-
 Crear un Pod que use dicho ServiceAccount y verificar que la anotación se inyecta.
 
-**NOTA**: Usar la documentación de políticas de **Kyverno** que [está acá](https://kyverno.io/policies/?policytypes=Best%2520Practices).
+**NOTA**: Usar la documentación de políticas de **Kyverno** que [está acá](https://kyverno.io/policies/).
