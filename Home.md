@@ -536,6 +536,7 @@ spec:
           kinds:
           - Namespace
     generate:
+      apiVersion: networking.k8s.io/v1
       kind: NetworkPolicy
       name: default-deny
       namespace: "{{request.object.metadata.name}}" # Generar en el NS recién creado
