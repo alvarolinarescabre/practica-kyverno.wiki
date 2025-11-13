@@ -1154,7 +1154,7 @@ spec:
 
 -----
 
-Práctica 21: Forzar Estándares de Seguridad de Pods (Restricted)
+### Práctica 21: Forzar Estándares de Seguridad de Pods (Restricted)
 Objetivo: Implementar el perfil "Restricted" (Restringido) de los [Estándares de Seguridad de Pods (PSS)](https://kubernetes.io/docs/concepts/security/pod-security-standards/) de Kubernetes. Esta es una política de "defensa en profundidad" que bloquea la mayoría de los vectores de ataque comunes.
 
 Pasos a realizar:
@@ -1181,7 +1181,7 @@ Intentar desplegar un Pod configurado explícitamente para cumplir con estas reg
 
 -----
 
-Práctica 22: Mutar Pods con Datos del ServiceAccount
+### Práctica 22: Mutar Pods con Datos del ServiceAccount
 Objetivo: Añadir automáticamente una anotación a los Pods (cost-center: ...) que se copia desde una anotación en el ServiceAccount (SA) que utiliza el Pod.
 
 Pasos a realizar:
