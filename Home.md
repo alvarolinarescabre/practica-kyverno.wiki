@@ -1354,8 +1354,8 @@ Objetivo: Solvertar el problema CVE-2021-44228.
 
 Pasos a realizar:
 
-   - Investigar que es el CVE-2021-44228.
+   1. Investigar que es el CVE-2021-44228.
 
-   - Crear una ClusterPolicy de mutación que se aplique a los Pods.
+   2. Crear una ClusterPolicy de mutación que se aplique a los Pods.
 
 **NOTA**: Usar la documentación de políticas de **Kyverno** que [está acá](https://kyverno.io/policies/).
