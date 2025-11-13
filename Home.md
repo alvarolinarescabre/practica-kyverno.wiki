@@ -421,14 +421,14 @@ spec:
 
 -----
 
-### Práctica 6: Añadir `imagePullPolicy: IfNotPresent` (Mutación)
+### Práctica 6: Forzar `imagePullPolicy: IfNotPresent` (Mutación)
 
-**Objetivo:** Establecer `imagePullPolicy` a `IfNotPresent` por defecto para todos los contenedores si no se especifica.
+**Objetivo:** Establecer `imagePullPolicy` a `IfNotPresent` por defecto para todos los contenedores si se especifica o no.
 
 **Pasos a realizar:**
 
 1.  Crear una `ClusterPolicy` de mutación.
-2.  Usar un ancla `(imagePullPolicy)` y el operador `?` para añadir el valor solo si falta.
+2.  Usar un ancla `(imagePullPolicy)`.
 3.  Crear un `Pod` sin `imagePullPolicy`.
 4.  Inspeccionar el Pod (`kubectl get pod <name> -o yaml`) y verificar que `imagePullPolicy: IfNotPresent` fue añadido.
 
@@ -454,7 +454,7 @@ spec:
         spec:
           containers:
           - (image): "*" # Ancla: aplicar a todos los contenedores
-            imagePullPolicy: "?(IfNotPresent)" # '?' = añadir si no existe
+            imagePullPolicy: "IfNotPresent"
 ```
 </details>
 
