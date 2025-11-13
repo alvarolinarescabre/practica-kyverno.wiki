@@ -26,97 +26,21 @@
 <summary><b>Solución</b></summary>
 
 ```bash
-# 1. Añadir el repositorio de Helm de Kyverno
-helm repo add kyverno https://kyverno.github.io/kyverno/
-
-# 2. Actualizar los repositorios de Helm
-helm repo update
-
-# 3. Instalar Kyverno usando Helm
-# El comando --create-namespace creará el namespace 'kyverno' automáticamente.
-helm install kyverno kyverno/kyverno -n kyverno --create-namespace
+# 1. Instalar Kyverno (No Production):
+kubectl create -f https://github.com/kyverno/kyverno/raw/main/config/install-latest-testing.yaml
 ```
-
-```yaml
-# 4. Crear una ClusterRole y un ClusterRoleBinding para Kyverno
-
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: kyverno-generate-rolebindings
-rules:
-- apiGroups:
-  - rbac.authorization.k8s.io
-  resources:
-  - rolebindings
-  verbs:
-  - create
-  - get
-  - list
-  - patch
-  - update
-  - watch
-  - delete
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: kyverno-generate-rolebindings
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: kyverno-generate-rolebindings
-subjects:
-- kind: ServiceAccount
-  name: kyverno-background-controller
-  namespace: kyverno
-```
-
-```yaml
-# Aplicar los permisos
-kubectl apply -f kyverno-generate-permissions.yaml
-
-# Verificar que se aplicaron
-kubectl get clusterrolebinding kyverno-generate-rolebindings
-```
-</details>
-
-<details>
-<summary><b>Pruebas y Verificación</b></summary>
-
----
-
-**1. Comando de Verificación**
-
-Después de ejecutar el comando `helm install`, espera uno o dos minutos. Luego, usa `kubectl get pods` para verificar el estado de los componentes de Kyverno en su namespace.
-
-Puedes usar `--watch` para ver cómo se inician en tiempo real.
 
 ```bash
-# Verificar los pods en el namespace 'kyverno'
-kubectl get pods -n kyverno --watch
+# 2. Instalar Policy Report UI:
+helm repo add policy-reporter https://kyverno.github.io/policy-reporter
+helm repo update
+
+helm install policy-reporter policy-reporter/policy-reporter --create-namespace -n policy-reporter --set ui.enabled=true --set plugin.kyverno.enabled=true
+
+kubectl port-forward service/policy-reporter-ui 8080:8080 -n policy-reporter
 ```
-
-**2. Resultado Esperado**
-
-Deberías ver varios pods (para el controlador de admisión, controlador de background, reportes, etc.). Los nombres exactos variarán, pero todos deben alcanzar el estado `Running` con `READY 1/1`.
-
-*Resultado Esperado (ejemplo):*
-
-```
-NAME                                             READY   STATUS    RESTARTS   AGE
-kyverno-admission-controller-xxxxxxxxx-xxxxx     1/1     Running   0          90s
-kyverno-background-controller-xxxxxxxxx-xxxxx    1/1     Running   0          90s
-kyverno-cleanup-controller-xxxxxxxxx-xxxxx       1/1     Running   0          90s
-kyverno-reports-controller-xxxxxxxxx-xxxxx       1/1     Running   0          90s
-```
-
-Una vez que todos los pods estén `Running`, tu entorno Minikube está listo para empezar con las prácticas de Kyverno.
-
 </details>
 
------
 -----
 
 ## Nivel Básico
