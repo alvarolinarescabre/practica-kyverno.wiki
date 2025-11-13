@@ -1188,6 +1188,7 @@ Aquí tienes la solución completa, dividida en la política de Kyverno y los do
 **Solución:**
 <details>
 <summary><b>Solución</b></summary>
+
 ### 1. La ClusterPolicy de Kyverno (PSS Restricted)
 
 Esta `ClusterPolicy` aplica las cuatro reglas que has especificado. Utiliza `foreach` para iterar sobre todos los `containers` e `initContainers` y un `anyPattern` para manejar la condición "OR" de `runAsNonRoot` / `runAsUser`.
