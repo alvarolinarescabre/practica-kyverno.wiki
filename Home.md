@@ -17,8 +17,8 @@
 <summary><b>Solución</b></summary>
 
 ```bash
-# 1. Instalar Kyverno (No Production):
-kubectl create -f https://github.com/kyverno/kyverno/raw/main/config/install-latest-testing.yaml
+# 1. Instalar Kyverno:
+helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace --version 3.1.0 --set features.policyExceptions.enabled=true --set features.policyExceptions.namespace="kyverno
 ```
 
 ```bash
@@ -1006,45 +1006,124 @@ spec:
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
-  name: require-resources
-  annotations:
-    policies.kyverno.io/title: Require Resource Limits
-    policies.kyverno.io/category: Best Practices
-    policies.kyverno.io/description: |
-      Requiere que todos los contenedores tengan límites de CPU y memoria definidos.
+  name: disallow-empty-and-latest-image-tags
 spec:
   validationFailureAction: Enforce
-  background: true
+  background: false
   rules:
-    - name: validate-resources
-      match:
-        any:
-        - resources:
-            kinds:
-              - Pod
-      validate:
-        message: "Todos los contenedores deben tener límites de CPU y memoria definidos."
+  - name: require-image-tag-pod
+    match:
+      resources:
+        kinds:
+        - Pod
+    validate:
+      message: "Todas las imágenes de contenedores e initContainers deben incluir un tag explícito (ej. image:tag)."
+      foreach:
+      - list: "request.object.spec.containers"
         pattern:
-          spec:
-            containers:
-            - resources:
-                limits:
-                  memory: "?*"
-                  cpu: "?*"
+          image: "*:*"
+      - list: "request.object.spec.initContainers"
+        pattern:
+          image: "*:*"
+
+  - name: ban-latest-tag-pod
+    match:
+      resources:
+        kinds:
+        - Pod
+    validate:
+      message: "Está prohibido usar el tag 'latest' en las imágenes."
+      foreach:
+      - list: "request.object.spec.containers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+      - list: "request.object.spec.initContainers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+
+  - name: require-image-tag-workloads
+    match:
+      resources:
+        kinds:
+        - Deployment
+        - StatefulSet
+        - DaemonSet
+        - ReplicaSet
+        - Job
+        - CronJob
+        - PodTemplate
+    validate:
+      message: "Todas las imágenes en plantillas de Pod deben incluir un tag explícito (ej. image:tag)."
+      foreach:
+      - list: "request.object.spec.template.spec.containers"
+        pattern:
+          image: "*:*"
+      - list: "request.object.spec.template.spec.initContainers"
+        pattern:
+          image: "*:*"
+      - list: "request.object.spec.jobTemplate.spec.template.spec.containers"
+        pattern:
+          image: "*:*"
+      - list: "request.object.spec.jobTemplate.spec.template.spec.initContainers"
+        pattern:
+          image: "*:*"
+
+  - name: ban-latest-tag-workloads
+    match:
+      resources:
+        kinds:
+        - Deployment
+        - StatefulSet
+        - DaemonSet
+        - ReplicaSet
+        - Job
+        - CronJob
+        - PodTemplate
+    validate:
+      message: "Está prohibido usar el tag 'latest' en las imágenes de las plantillas de Pod."
+      foreach:
+      - list: "request.object.spec.template.spec.containers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+      - list: "request.object.spec.template.spec.initContainers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+      - list: "request.object.spec.jobTemplate.spec.template.spec.containers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
+      - list: "request.object.spec.jobTemplate.spec.template.spec.initContainers"
+        deny:
+          conditions:
+            any:
+            - key: "{{ split(element.image, ':')[-1] }}"
+              operator: Equals
+              value: "latest"
 ```
 
 Verificamos que la política funciona:
 
 ```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: test-sin-recursos
-  namespace: default
-spec:
-  containers:
-  - name: nginx
-    image: nginx:latest
+kubectl run nginx-test --image=nginx:latest -n chamo
 ```
 
 Creamos un **Namespace** para Excepciones
@@ -1053,7 +1132,7 @@ Creamos un **Namespace** para Excepciones
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: dev-team
+  name: chamo
   labels:
     environment: development
 ```
@@ -1061,23 +1140,34 @@ metadata:
 Crear la PolicyException
 
 ```yaml
-apiVersion: kyverno.io/v2beta1
 kind: PolicyException
 metadata:
-  name: dev-team-exception
-  namespace: dev-team
+  name: allow-latest-images-exception
+  namespace: kyverno
+  annotations:
+    description: "Permite usar imágenes sin tag o con tag 'latest' en el namespace dev-team"
 spec:
   exceptions:
-  - policyName: require-resources
+  - policyName: disallow-empty-and-latest-image-tags
     ruleNames:
-    - validate-resources
+    - require-image-tag-pod
+    - ban-latest-tag-pod
+    - require-image-tag-workloads
+    - ban-latest-tag-workloads
   match:
     any:
     - resources:
         kinds:
         - Pod
+        - Deployment
+        - StatefulSet
+        - DaemonSet
+        - ReplicaSet
+        - Job
+        - CronJob
+        - PodTemplate
         namespaces:
-        - dev-team
+        - chamo
 ```
 
 Probar la Excepción
@@ -1109,13 +1199,13 @@ kubectl describe clusterpolicy require-resources
 
 ```bash
 kubectl get policyexception -A
-kubectl get policyexception -n dev-team -o yaml
+kubectl get policyexception -n chamo -o yaml
 ```
 
 3. Verificar pods creados
 
 ```bash
-kubectl get pods -n dev-team
+kubectl get pods -n chamo
 kubectl get pods -n default
 ```
 
@@ -1123,7 +1213,7 @@ kubectl get pods -n default
 
 ```bash
 kubectl get policyreport -A
-kubectl describe policyreport -n dev-team
+kubectl describe policyreport -n chamo
 ```
 
 </details>
