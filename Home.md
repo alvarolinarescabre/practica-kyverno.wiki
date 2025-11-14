@@ -986,37 +986,144 @@ spec:
 
 ### Práctica 19: Usar `PolicyException`
 
-**Objetivo:** Crear una excepción para una política existente.
+**Objetivo:** Crear y configurar una PolicyException en Kyverno para permitir excepciones específicas a políticas de seguridad.
+
 
 **Pasos a realizar:**
 
-1.  Asegurarse de que la Práctica 2 (Prohibir `latest`) esté activa y funcionando.
-2.  Crear un recurso `PolicyException`.
-3.  Configurar la excepción para que ignore la política `disallow-latest-tag` en el namespace `kube-system`.
-4.  Intentar crear un Pod con `image: nginx:latest` en `default`. Debería fallar.
-5.  Intentar crear un Pod con `image: nginx:latest` en `kube-system`. Ahora debería tener éxito.
+1.  Crear una ClusterPolicy Estricta.
+2.  Verificar que la Política Funciona.
+3.  Crear un Namespace para Excepciones.
+4.  Crear la PolicyException.
+5.  Probar la Excepción.
+6.  Verificar que la Política Sigue Activa en Otros Namespaces.
 
 **Solución:**
 <details>
 <summary><b>Solución</b></summary>
 
 ```yaml
-apiVersion: kyverno.io/v2
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resources
+  annotations:
+    policies.kyverno.io/title: Require Resource Limits
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/description: |
+      Requiere que todos los contenedores tengan límites de CPU y memoria definidos.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-resources
+      match:
+        any:
+        - resources:
+            kinds:
+              - Pod
+      validate:
+        message: "Todos los contenedores deben tener límites de CPU y memoria definidos."
+        pattern:
+          spec:
+            containers:
+            - resources:
+                limits:
+                  memory: "?*"
+                  cpu: "?*"
+```
+
+Verificamos que la política funciona:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-sin-recursos
+  namespace: default
+spec:
+  containers:
+  - name: nginx
+    image: nginx:latest
+```
+
+Creamos un **Namespace** para Excepciones
+
+```yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev-team
+  labels:
+    environment: development
+```
+
+Crear la PolicyException
+
+```yaml
+apiVersion: kyverno.io/v2beta1
 kind: PolicyException
 metadata:
-  name: allow-latest-in-kube-system
-  namespace: kyverno # La excepción debe estar en el NS que se excepciona
+  name: dev-team-exception
+  namespace: dev-team
 spec:
-  policyName: disallow-latest-tag # Política a la que aplica
-  ruleNames:
-  - validate-image-tag
+  exceptions:
+  - policyName: require-resources
+    ruleNames:
+    - validate-resources
   match:
     any:
     - resources:
         kinds:
         - Pod
         namespaces:
-        - kube-system # Recursos exentos
+        - dev-team
+```
+
+Probar la Excepción
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-dev-sin-recursos
+  namespace: dev-team
+spec:
+  containers:
+  - name: nginx
+    image: nginx:latest
+    ports:
+    - containerPort: 80
+```
+
+Verificación Final
+
+1. Verificar políticas activas
+
+```bash
+kubectl get clusterpolicy
+kubectl describe clusterpolicy require-resources
+```
+
+2. Verificar excepciones
+
+```bash
+kubectl get policyexception -A
+kubectl get policyexception -n dev-team -o yaml
+```
+
+3. Verificar pods creados
+
+```bash
+kubectl get pods -n dev-team
+kubectl get pods -n default
+```
+
+4. Ver reportes de Kyverno
+
+```bash
+kubectl get policyreport -A
+kubectl describe policyreport -n dev-team
 ```
 
 </details>
