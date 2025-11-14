@@ -965,6 +965,7 @@ spec:
           kinds:
           - ServiceAccount
     generate:
+      apiVersion: rbac.authorization.k8s.io/v1
       kind: RoleBinding
       name: "{{request.object.name}}-view-binding"
       namespace: "{{request.object.metadata.namespace}}"
