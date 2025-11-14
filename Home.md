@@ -846,9 +846,8 @@ spec:
 **Pasos a realizar:**
 
 1.  Crear una `ClusterPolicy` que valide `Role` y `ClusterRole`.
-2.  La política debe iterar (`foreach`) sobre `rules` y verificar la lista de `resources`.
-3.  Intentar crear un `Role` que dé `get` a `pods`. Debería tener éxito.
-4.  Intentar crear un `Role` que dé `get` o `list` a `secrets`. Debería fallar.
+2.  Intentar crear un `Role` que dé `get` a `pods`. Debería tener éxito.
+3.  Intentar crear un `Role` que dé `get` o `list` a `secrets`. Debería fallar.
 
 **Solución:**
 <details>
@@ -870,13 +869,16 @@ spec:
           - Role
           - ClusterRole
     validate:
-      message: "Roles no pueden otorgar permisos sobre 'secrets' o 'configmaps'."
-      foreach:
-      - list: "request.object.rules"
-        pattern:
-          resources:
-          - "!secrets"
-          - "!configmaps"
+      message: "Roles no pueden otorgar permisos sobre 'secrets', 'configmaps'."
+      deny:
+          conditions:
+            any:
+            - key: ["get","list","watch"]
+              operator: AnyIn
+              value: "{{ request.object.rules[?resources.contains(@,'secrets')].verbs[] }}"
+            - key: ["get","list","watch"]
+              operator: AnyIn
+              value: "{{ request.object.rules[?resources.contains(@,'configmaps')].verbs[] }}"
 ```
 </details>
 
