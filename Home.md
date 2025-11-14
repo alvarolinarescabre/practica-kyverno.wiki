@@ -1120,26 +1120,22 @@ spec:
               value: "latest"
 ```
 
+Creamos un **Namespace**:
+
+```yaml
+kubectl create namespace chamo
+```
+
 Verificamos que la política funciona:
 
 ```yaml
 kubectl run nginx-test --image=nginx:latest -n chamo
 ```
 
-Creamos un **Namespace** para Excepciones
-
-```yaml
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: chamo
-  labels:
-    environment: development
-```
-
 Crear la PolicyException
 
 ```yaml
+apiVersion: kyverno.io/v2beta1
 kind: PolicyException
 metadata:
   name: allow-latest-images-exception
