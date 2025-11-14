@@ -967,8 +967,9 @@ spec:
     generate:
       apiVersion: rbac.authorization.k8s.io/v1
       kind: RoleBinding
-      name: "{{request.object.name}}-view-binding"
-      namespace: "{{request.object.metadata.namespace}}"
+      name: "{{request.object.metadata.name}}-view-binding"
+      namespace: "{{request.namespace}}"
+      synchronize: true
       data:
         roleRef:
           apiGroup: rbac.authorization.k8s.io
@@ -976,8 +977,8 @@ spec:
           name: view
         subjects:
         - kind: ServiceAccount
-          name: "{{request.object.name}}"
-          namespace: "{{request.object.metadata.namespace}}"
+          name: "{{request.object.metadata.name}}"
+          namespace: "{{request.namespace}}"
 ```
 </details>
 
