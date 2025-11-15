@@ -1122,13 +1122,13 @@ spec:
 
 Creamos un **Namespace**:
 
-```yaml
+```bash
 kubectl create namespace chamo
 ```
 
 Verificamos que la política funciona:
 
-```yaml
+```bash
 kubectl run nginx-test --image=nginx:latest -n chamo
 ```
 
@@ -1166,20 +1166,10 @@ spec:
         - chamo
 ```
 
-Probar la Excepción
+Probar nuevamente:
 
-```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: test-dev-sin-recursos
-  namespace: dev-team
-spec:
-  containers:
-  - name: nginx
-    image: nginx:latest
-    ports:
-    - containerPort: 80
+```bash
+kubectl run nginx-test --image=nginx:latest -n chamo
 ```
 
 Verificación Final
