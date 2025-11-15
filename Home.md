@@ -1178,7 +1178,7 @@ Verificación Final
 
 ```bash
 kubectl get clusterpolicy
-kubectl describe clusterpolicy require-resources
+kubectl describe clusterpolicy disallow-empty-and-latest-image-tags
 ```
 
 2. Verificar excepciones
